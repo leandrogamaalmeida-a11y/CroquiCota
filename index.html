@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CroquiCota — Levantamento Técnico</title>
-  <!-- Favicon SVG inline: esquadro técnico + cota vermelha -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M14 48V14h10v24h24v10H14z' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M28 16h22M28 11v10M50 11v10' stroke='%23dc2626' stroke-width='3.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
     * {
@@ -38,7 +37,6 @@
       background: #ffffff;
     }
 
-    /* Barra superior fixa e adaptável */
     #topbar {
       position: fixed;
       top: 0;
@@ -173,7 +171,6 @@
       font-weight: 800;
     }
 
-    /* Prancheta branca quadriculada */
     #stage {
       position: fixed;
       top: var(--topbar-h, 54px);
@@ -188,7 +185,6 @@
       cursor: crosshair;
     }
 
-    /* Menus dropdown flutuantes */
     .dropdown-menu {
       position: fixed;
       top: calc(var(--topbar-h, 54px) + 6px);
@@ -307,7 +303,6 @@
       gap: 8px;
     }
 
-    /* Controles inferiores fixos e elevados */
     #zoomControls {
       position: fixed;
       left: clamp(8px, 2vw, 14px);
@@ -331,114 +326,4 @@
       border: none;
       border-radius: 8px;
       background: transparent;
-      color: #e2e8f0;
-      font-size: clamp(11px, 1.5vw, 12.5px);
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .zoom-btn:hover {
-      background: #1e293b;
-      color: #38bdf8;
-    }
-
-    /* Botão fixo Gerar arquivo no canto inferior direito */
-    #exportBtn {
-      position: fixed;
-      right: calc(var(--embed-right-safe, 14px) + env(safe-area-inset-right, 0px));
-      bottom: calc(var(--embed-bottom-safe, 84px) + env(safe-area-inset-bottom, 0px));
-      z-index: 60;
-      display: inline-flex;
-      align-items: center;
-      gap: clamp(5px, 1vw, 7px);
-      height: clamp(36px, 5vw, 42px);
-      padding: 0 clamp(10px, 2vw, 16px);
-      border: 1px solid #38bdf8;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      color: #f8fafc;
-      font-size: clamp(11.5px, 1.6vw, 13px);
-      font-weight: 800;
-      letter-spacing: 0.01em;
-      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
-      cursor: pointer;
-      touch-action: manipulation;
-      max-width: calc(56vw - 14px);
-      white-space: nowrap;
-    }
-    #exportBtn:hover {
-      background: #0284c7;
-      border-color: #7dd3fc;
-    }
-    #exportBtn svg {
-      width: clamp(14px, 2.2vw, 17px);
-      height: clamp(14px, 2.2vw, 17px);
-      color: #38bdf8;
-      flex-shrink: 0;
-    }
-    #exportBtn:hover svg {
-      color: #ffffff;
-    }
-
-    /* Barra contextual inferior */
-    #selectionBubble {
-      position: fixed;
-      left: 50%;
-      bottom: calc(var(--embed-bottom-safe, 84px) + env(safe-area-inset-bottom, 0px) + clamp(46px, 6.2vw, 54px));
-      transform: translateX(-50%);
-      z-index: 60;
-      display: none;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(4px, 0.9vw, 6px);
-      width: max-content;
-      max-width: calc(100vw - 16px);
-      padding: clamp(6px, 1.1vw, 8px) clamp(8px, 1.4vw, 10px);
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid #334155;
-      box-shadow: 0 12px 30px rgba(2, 6, 23, 0.5);
-      touch-action: manipulation;
-    }
-    #selectionBubble.visible {
-      display: flex;
-    }
-
-    .chip-btn {
-      padding: 6px 10px;
-      border-radius: 9px;
-      border: 1px solid #475569;
-      background: #1e293b;
-      color: #f8fafc;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-      white-space: nowrap;
-    }
-    .chip-btn:hover {
-      border-color: #64748b;
-      background: #273549;
-    }
-    .chip-btn.active {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.2);
-      color: #38bdf8;
-    }
-    .chip-btn.danger {
-      border-color: rgba(239, 68, 68, 0.55);
-      color: #fca5a5;
-    }
-
-    .style-swatch {
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      border: 2px solid #334155;
-      cursor: pointer;
-      padding: 0;
-      flex-shrink: 0;
-    }
-    .style-swatch.active {
-      border-color: #22
+      color: #e2
