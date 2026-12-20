@@ -48,7 +48,7 @@
       height: auto;
       z-index: 40;
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       align-content: center;
       gap: clamp(4px, 0.9vw, 8px);
@@ -56,8 +56,11 @@
       background: rgba(15, 23, 42, 0.96);
       border-bottom: 1px solid #334155;
       box-shadow: 0 4px 16px rgba(2, 6, 23, 0.45);
-      overflow: visible;
-      touch-action: manipulation;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      touch-action: pan-x manipulation;
     }
     #topbar::-webkit-scrollbar {
       display: none;
@@ -2342,13 +2345,10 @@
               targetCtx.textBaseline = 'middle';
               targetCtx.fillText(txt, 0, 0.5);
             } else {
-              // Cota pequena: linha de chamada para cima para não conflitar com a cota ao lado
-              let lx = mg.nx;
-              let ly = mg.ny;
-              if (ly > 0) {
-                lx = -lx;
-                ly = -ly;
-              }
+              // Cota pequena: linha de chamada sempre para o lado oposto das linhas de extensão
+              const sign = (mg.offset >= 0) ? 1 : -1;
+              const lx = mg.nx * sign;
+              const ly = mg.ny * sign;
               const leaderH = 26;
               const topX = mg.mid.x + lx * leaderH;
               const topY = mg.mid.y + ly * leaderH;
@@ -2360,7 +2360,7 @@
               targetCtx.lineTo(topX, topY);
               targetCtx.stroke();
 
-              targetCtx.translate(topX, topY - 10);
+              targetCtx.translate(topX + lx * 10, topY + ly * 10);
               targetCtx.fillStyle = '#ffffff';
               targetCtx.fillRect(-tw / 2, -9, tw, 18);
               targetCtx.fillStyle = color;
