@@ -4607,13 +4607,53 @@
         return null;
       }
 
+      function insertBtValueIntoInput(valueStr) {
+        const field = inputModalField;
+        const curVal = field.value || '';
+        const hasSelection = typeof field.selectionStart === 'number' && typeof field.selectionEnd === 'number';
+        const selStart = hasSelection ? field.selectionStart : curVal.length;
+        const selEnd = hasSelection ? field.selectionEnd : curVal.length;
+
+        // Se o usuário já clicou e deu um espaço (ex.: "1,20 m "), ou colocou o cursor no fim com espaço / "x " / "X ":
+        // acrescenta a próxima medida ao lado sem sobrescrever o que já existe.
+        const beforeCursor = curVal.slice(0, selStart);
+        const appendNext = (
+          curVal.length > 0 &&
+          selStart === selEnd &&
+          /\s$/.test(beforeCursor)
+        );
+
+        if (appendNext) {
+          const afterCursor = curVal.slice(selEnd);
+          const nextVal = beforeCursor + valueStr + afterCursor;
+          field.value = nextVal;
+          const newPos = beforeCursor.length + valueStr.length;
+          try {
+            field.focus();
+            field.setSelectionRange(newPos, newPos);
+          } catch (err) {
+            // Ignora erro de cursor em navegadores antigos
+          }
+        } else {
+          field.value = valueStr;
+          try {
+            field.focus();
+            field.select();
+          } catch (err) {
+            // Ignora erro de seleção
+          }
+        }
+      }
+
       function handleBtMeasurement(valueStr) {
         btState.lastValue = valueStr;
         btState.lastTime = Date.now();
-        // Se o modal de "Valor da cota" estiver aberto, preenche na hora
-        if (inputModal.classList.contains('open') && inputModalTitle.textContent.toLowerCase().includes('cota')) {
-          inputModalField.value = valueStr;
-          inputModalField.select();
+        const modalTitle = (inputModalTitle.textContent || '').toLowerCase();
+        const isMeasureOrTextModal = modalTitle.includes('cota') || modalTitle.includes('texto');
+
+        // Se o modal de "Valor da cota" / "Editar cota" ou "Novo texto" / "Editar texto" estiver aberto:
+        if (inputModal.classList.contains('open') && isMeasureOrTextModal) {
+          insertBtValueIntoInput(valueStr);
           showToast('Medida recebida: ' + valueStr);
         } else {
           showToast('Trena: ' + valueStr);
