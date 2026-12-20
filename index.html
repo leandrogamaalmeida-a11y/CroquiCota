@@ -2145,15 +2145,17 @@
             targetCtx.globalAlpha = 1;
           }
           if (!isExport && isSelected) {
-            targetCtx.strokeStyle = '#0284c7';
+            targetCtx.strokeStyle = item.locked ? '#f59e0b' : '#0284c7';
             targetCtx.lineWidth = 2 / z;
             targetCtx.setLineDash([6 / z, 4 / z]);
             targetCtx.strokeRect(item.x, item.y, item.w, item.h);
             targetCtx.setLineDash([]);
-            drawMoveBadgeIcon(targetCtx, item.x + item.w / 2, item.y + item.h / 2, true);
-            const hs = getShapeHandles(item);
-            for (let i = 0; i < hs.length; i += 1) {
-              drawHandleCircle(targetCtx, hs[i].x, hs[i].y, '#0f172a', '#38bdf8', 6.5 / z);
+            if (!item.locked) {
+              drawMoveBadgeIcon(targetCtx, item.x + item.w / 2, item.y + item.h / 2, true);
+              const hs = getShapeHandles(item);
+              for (let i = 0; i < hs.length; i += 1) {
+                drawHandleCircle(targetCtx, hs[i].x, hs[i].y, '#0f172a', '#38bdf8', 6.5 / z);
+              }
             }
           }
         } else if (item.type === 'line') {
@@ -2443,7 +2445,7 @@
               targetCtx.translate(mg.mid.x, mg.mid.y);
               targetCtx.rotate(textAngle);
               targetCtx.fillStyle = '#ffffff';
-              targetCtx.fillRect(-tw / 2, -9, tw, 18);
+              targetCtx.fillRect(-tw / 2 - 1, -10, tw + 2, 20);
               targetCtx.fillStyle = color;
               targetCtx.textAlign = 'center';
               targetCtx.textBaseline = 'middle';
@@ -2466,7 +2468,7 @@
 
               targetCtx.translate(topX + lx * 10, topY + ly * 10);
               targetCtx.fillStyle = '#ffffff';
-              targetCtx.fillRect(-tw / 2, -9, tw, 18);
+              targetCtx.fillRect(-tw / 2 - 1, -10, tw + 2, 20);
               targetCtx.fillStyle = color;
               targetCtx.textAlign = 'center';
               targetCtx.textBaseline = 'middle';
@@ -2507,6 +2509,13 @@
         const items = currentPage().items;
         for (let i = 0; i < items.length; i += 1) {
           const it = items[i];
+          if (it.type === 'measure') continue;
+          const sel = !isExport && (it.id === state.selectedId || state.selectedIds.indexOf(it.id) !== -1);
+          drawItem(targetCtx, it, sel, isExport);
+        }
+        for (let i = 0; i < items.length; i += 1) {
+          const it = items[i];
+          if (it.type !== 'measure') continue;
           const sel = !isExport && (it.id === state.selectedId || state.selectedIds.indexOf(it.id) !== -1);
           drawItem(targetCtx, it, sel, isExport);
         }
@@ -2912,12 +2921,14 @@
           const isTranslucent = opPct < 99;
           const baseW = Math.max(20, Math.round(sel.baseW || sel.w));
           const scalePct = clamp(Math.round((sel.w / baseW) * 100), 20, 300);
+          const imgLocked = Boolean(sel.locked);
           selectionBubble.innerHTML =
             '<button class="chip-btn' + (isTranslucent ? ' active' : '') + '" type="button" data-sel-act="toggleTranslucent">Translúcida</button>' +
             '<input id="imageOpacityRange" class="opening-scale-range" type="range" min="10" max="100" value="' + opPct + '" aria-label="Nível de translucidez" />' +
             '<span id="imageOpacityLabel" class="style-meta">' + opPct + '%</span>' +
             '<input id="imageScaleRange" class="opening-scale-range" type="range" min="20" max="300" value="' + scalePct + '" aria-label="Escala da imagem" />' +
             '<span id="imageScaleLabel" class="style-meta">' + scalePct + '%</span>' +
+            '<button class="chip-btn' + (imgLocked ? ' active' : '') + '" type="button" data-sel-act="toggleLock">' + (imgLocked ? 'Destravar' : 'Travar') + '</button>' +
             '<button class="chip-btn danger" type="button" data-sel-act="delete">Excluir</button>';
           selectionBubble.classList.add('visible');
         } else if (sel.type === 'door') {
@@ -3336,7 +3347,8 @@
           saveDrafts();
           refreshBottomBubbles();
           render();
-          showToast(sel.locked ? 'Esquadria travada.' : 'Esquadria destravada.');
+          const label = sel.type === 'image' ? 'Imagem' : 'Esquadria';
+          showToast(sel.locked ? (label + ' travada.') : (label + ' destravada.'));
           return;
         } else if (act === 'delete') {
           pushUndo();
@@ -3687,7 +3699,7 @@
             }
           }
 
-          if (curSel && curSel.type === 'image') {
+          if (curSel && curSel.type === 'image' && !curSel.locked) {
             const imgHandle = hitTestShapeHandle(curSel, rawWorld);
             if (imgHandle) {
               pushUndo();
@@ -3749,6 +3761,10 @@
           }
 
           if (!hit) {
+            if (state.selectedId || state.selectedIds.length > 0 || state.areaBox) {
+              clearSelection();
+              render();
+            }
             clearAreaHold();
             areaHoldTimer = setTimeout(function () {
               state.selectedId = null;
@@ -3774,6 +3790,10 @@
           }
 
           if (hit.type === 'image') {
+            if (hit.locked) {
+              showToast('Imagem travada. Clique em Destravar para mover.');
+              return;
+            }
             pushUndo();
             interaction = { mode: 'drag-image', item: hit, lastWorld: rawWorld };
           } else if (hit.type === 'door' || hit.type === 'window') {
