@@ -804,14 +804,14 @@
       <div class="tb-sep"></div>
 
       <!-- 5. Ícone de Seleção (seta) -->
-      <button id="selectToolBtn" class="tb-btn" type="button" title="Selecionar (segure no vazio para área)" aria-label="Seleção">
+      <button id="selectToolBtn" class="tb-btn active" type="button" title="Selecionar (segure no vazio para área)" aria-label="Seleção">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 3l7.2 17 2.6-6.8L20.6 10.6 4 3z" />
         </svg>
       </button>
 
       <!-- 6. Ícone de desenho de formas (lápis) -->
-      <button id="rulerMenuBtn" class="tb-btn active" type="button" title="Formas de desenho" aria-label="Desenho de formas">
+      <button id="rulerMenuBtn" class="tb-btn" type="button" title="Formas de desenho" aria-label="Desenho de formas">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           <path d="m15 5 4 4" />
@@ -1161,7 +1161,7 @@
       const state = {
         pages: [createEmptyPage('', false)],
         activePageIndex: 0,
-        tool: 'line',
+        tool: 'select',
         lastShapeTool: 'line',
         lastOpeningTool: 'door',
         zoom: 1,
@@ -1562,6 +1562,106 @@
           }
         }
         return bestWall;
+      }
+
+      function simplifyPointsRDP(pts, epsilon) {
+        if (pts.length <= 2) return pts.slice();
+        let maxDist = 0;
+        let idx = 0;
+        const a = pts[0];
+        const b = pts[pts.length - 1];
+        for (let i = 1; i < pts.length - 1; i += 1) {
+          const d = projectPointToSegment(pts[i], a, b).dist;
+          if (d > maxDist) {
+            maxDist = d;
+            idx = i;
+          }
+        }
+        if (maxDist > epsilon) {
+          const left = simplifyPointsRDP(pts.slice(0, idx + 1), epsilon);
+          const right = simplifyPointsRDP(pts.slice(idx), epsilon);
+          return left.slice(0, left.length - 1).concat(right);
+        }
+        return [a, b];
+      }
+
+      function straightenFreehandItem(item) {
+        const raw = item.points || [];
+        if (raw.length < 2) return null;
+
+        // Calcula o tamanho aproximado do desenho para definir a tolerância de simplificação
+        let minX = raw[0].x, maxX = raw[0].x, minY = raw[0].y, maxY = raw[0].y;
+        for (let i = 1; i < raw.length; i += 1) {
+          if (raw[i].x < minX) minX = raw[i].x;
+          if (raw[i].x > maxX) maxX = raw[i].x;
+          if (raw[i].y < minY) minY = raw[i].y;
+          if (raw[i].y > maxY) maxY = raw[i].y;
+        }
+        const diag = Math.hypot(maxX - minX, maxY - minY) || 1;
+        const eps = Math.max(8, Math.min(28, diag * 0.055));
+        let pts = simplifyPointsRDP(raw, eps);
+
+        // Remove segmentos muito curtos
+        if (pts.length > 2) {
+          const cleaned = [pts[0]];
+          for (let i = 1; i < pts.length; i += 1) {
+            if (dist(cleaned[cleaned.length - 1], pts[i]) >= Math.max(10, eps * 0.8)) {
+              cleaned.push(pts[i]);
+            }
+          }
+          if (cleaned.length >= 2) {
+            pts = cleaned;
+          }
+        }
+
+        // Verifica se o desenho é fechado (início próximo ao fim)
+        const isClosed = pts.length >= 3 && dist(pts[0], pts[pts.length - 1]) <= Math.max(26, diag * 0.14);
+        if (isClosed) {
+          pts = pts.slice(0, pts.length - 1);
+        }
+
+        // Ortogonaliza cada segmento: se mais horizontal -> trava Y; se mais vertical -> trava X
+        const lines = [];
+        const count = isClosed ? pts.length : pts.length - 1;
+        let curStart = { x: pts[0].x, y: pts[0].y };
+
+        for (let i = 0; i < count; i += 1) {
+          const nextIdx = (i + 1) % pts.length;
+          const pNext = pts[nextIdx];
+          const dx = Math.abs(pNext.x - curStart.x);
+          const dy = Math.abs(pNext.y - curStart.y);
+          let curEnd;
+          if (dx >= dy) {
+            curEnd = { x: pNext.x, y: curStart.y };
+          } else {
+            curEnd = { x: curStart.x, y: pNext.y };
+          }
+          if (isClosed && i === count - 1) {
+            curEnd = { x: lines[0].x1, y: lines[0].y1 };
+            // Ajusta a aresta anterior para fechar perpendicular se possível
+            if (Math.abs(curEnd.x - curStart.x) >= Math.abs(curEnd.y - curStart.y)) {
+              curStart.y = curEnd.y;
+              lines[lines.length - 1].y2 = curEnd.y;
+            } else {
+              curStart.x = curEnd.x;
+              lines[lines.length - 1].x2 = curEnd.x;
+            }
+          }
+          if (dist(curStart, curEnd) >= 4) {
+            lines.push({
+              id: nextId('line'),
+              type: 'line',
+              x1: curStart.x,
+              y1: curStart.y,
+              x2: curEnd.x,
+              y2: curEnd.y,
+              color: item.color || state.defaultShapeColor,
+              strokeWidth: typeof item.strokeWidth === 'number' ? item.strokeWidth : state.defaultShapeWidth
+            });
+            curStart = { x: curEnd.x, y: curEnd.y };
+          }
+        }
+        return lines;
       }
 
       function getItemSnapAnchors(item) {
@@ -2143,6 +2243,10 @@
               targetCtx.lineTo(pts[i].x, pts[i].y);
             }
             targetCtx.stroke();
+          }
+          if (!isExport && pts.length >= 2) {
+            drawGreenVertexDot(targetCtx, pts[0].x, pts[0].y, z);
+            drawGreenVertexDot(targetCtx, pts[pts.length - 1].x, pts[pts.length - 1].y, z);
           }
           if (!isExport && isSelected) {
             const b = getItemBounds(item);
@@ -2866,6 +2970,7 @@
         } else {
           selectionBubble.innerHTML =
             buildColorControlsHtml(sel.color || state.defaultShapeColor, true, typeof sel.strokeWidth === 'number' ? sel.strokeWidth : state.defaultShapeWidth) +
+            (sel.type === 'freehand' ? '<button class="chip-btn" type="button" data-sel-act="straightenFreehand">Ajustar</button>' : '') +
             '<button class="chip-btn' + (state.shapeActionMode === 'move' ? ' active' : '') + '" type="button" data-sel-act="shapeMove">Mover</button>' +
             '<button class="chip-btn' + (state.shapeActionMode === 'scale' ? ' active' : '') + '" type="button" data-sel-act="shapeScale">' + (state.shapeActionMode === 'scale' ? 'Concluir' : 'Escalonar') + '</button>' +
             '<button class="chip-btn" type="button" data-sel-act="duplicate">Duplicar</button>' +
@@ -3260,6 +3365,29 @@
         } else if (act === 'openingWidthUp') {
           pushUndo();
           sel.width = clamp((sel.width || 48) + 4, 24, 240);
+        } else if (act === 'straightenFreehand') {
+          const newLines = straightenFreehandItem(sel);
+          if (newLines && newLines.length > 0) {
+            pushUndo();
+            const pg = currentPage();
+            pg.items = pg.items.filter(function (it) {
+              return it.id !== sel.id;
+            });
+            for (let i = 0; i < newLines.length; i += 1) {
+              pg.items.push(newLines[i]);
+            }
+            state.selectedId = newLines[0].id;
+            state.selectedIds = [];
+            state.areaBox = null;
+            state.shapeActionMode = null;
+            saveDrafts();
+            refreshBottomBubbles();
+            render();
+            showToast('Desenho ajustado em ' + newLines.length + (newLines.length === 1 ? ' reta!' : ' retas!'));
+          } else {
+            showToast('Não foi possível ajustar este traço.');
+          }
+          return;
         } else if (act === 'shapeMove') {
           state.shapeActionMode = state.shapeActionMode === 'move' ? null : 'move';
         } else if (act === 'shapeScale') {
