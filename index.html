@@ -44,20 +44,20 @@
       top: 0;
       left: 0;
       right: 0;
-      height: var(--topbar-h, 54px);
+      min-height: var(--topbar-h, 54px);
+      height: auto;
       z-index: 40;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: clamp(2px, 0.7vw, 6px);
-      padding: 0 clamp(6px, 1.4vw, 12px);
+      align-content: center;
+      gap: clamp(4px, 0.9vw, 8px);
+      padding: 6px clamp(8px, 1.6vw, 14px);
       background: rgba(15, 23, 42, 0.96);
       border-bottom: 1px solid #334155;
       box-shadow: 0 4px 16px rgba(2, 6, 23, 0.45);
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-      touch-action: pan-x manipulation;
-      -webkit-overflow-scrolling: touch;
+      overflow: visible;
+      touch-action: manipulation;
     }
     #topbar::-webkit-scrollbar {
       display: none;
@@ -102,14 +102,14 @@
       align-items: center;
       justify-content: center;
       gap: 5px;
-      min-width: clamp(32px, 4.8vw, 38px);
-      height: clamp(32px, 4.8vw, 38px);
-      padding: 0 clamp(5px, 1vw, 8px);
+      min-width: clamp(38px, 5.4vw, 44px);
+      height: clamp(38px, 5.4vw, 44px);
+      padding: 0 clamp(7px, 1.2vw, 10px);
       border: 1px solid transparent;
-      border-radius: 10px;
+      border-radius: 11px;
       background: transparent;
       color: #cbd5e1;
-      font-size: clamp(11.5px, 1.6vw, 13px);
+      font-size: clamp(12px, 1.7vw, 13.5px);
       font-weight: 700;
       cursor: pointer;
       flex-shrink: 0;
@@ -130,8 +130,8 @@
       cursor: default;
     }
     .tb-btn svg {
-      width: clamp(16px, 2.4vw, 20px);
-      height: clamp(16px, 2.4vw, 20px);
+      width: clamp(20px, 2.8vw, 23px);
+      height: clamp(20px, 2.8vw, 23px);
       display: block;
     }
     #btMeasureBtn.bt-connected {
@@ -1332,8 +1332,15 @@
 
       /* Viewport seguro para iframe do Google Sites em celular e tablet */
       function getTopbarHeight() {
+        const tb = document.getElementById('topbar');
+        if (tb) {
+          const rect = tb.getBoundingClientRect();
+          if (rect.height && rect.height >= 44) {
+            return Math.ceil(rect.height);
+          }
+        }
         const w = window.innerWidth || document.documentElement.clientWidth || 360;
-        return clamp(Math.round(44 + w * 0.012), 46, 54);
+        return clamp(Math.round(50 + w * 0.012), 52, 62);
       }
 
       function detectIframeEmbed() {
@@ -2320,16 +2327,47 @@
           const txt = item.label || '';
           if (txt) {
             targetCtx.save();
-            targetCtx.translate(mg.mid.x, mg.mid.y);
-            targetCtx.rotate(textAngle);
             targetCtx.font = '800 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
             const tw = targetCtx.measureText(txt).width + 10;
-            targetCtx.fillStyle = '#ffffff';
-            targetCtx.fillRect(-tw / 2, -9, tw, 18);
-            targetCtx.fillStyle = color;
-            targetCtx.textAlign = 'center';
-            targetCtx.textBaseline = 'middle';
-            targetCtx.fillText(txt, 0, 0.5);
+            const minInlineLen = tw + 12;
+
+            if (mg.len >= minInlineLen) {
+              // Cota normal: número cabe dentro da linha
+              targetCtx.translate(mg.mid.x, mg.mid.y);
+              targetCtx.rotate(textAngle);
+              targetCtx.fillStyle = '#ffffff';
+              targetCtx.fillRect(-tw / 2, -9, tw, 18);
+              targetCtx.fillStyle = color;
+              targetCtx.textAlign = 'center';
+              targetCtx.textBaseline = 'middle';
+              targetCtx.fillText(txt, 0, 0.5);
+            } else {
+              // Cota pequena: linha de chamada para cima para não conflitar com a cota ao lado
+              let lx = mg.nx;
+              let ly = mg.ny;
+              if (ly > 0) {
+                lx = -lx;
+                ly = -ly;
+              }
+              const leaderH = 26;
+              const topX = mg.mid.x + lx * leaderH;
+              const topY = mg.mid.y + ly * leaderH;
+
+              targetCtx.strokeStyle = color;
+              targetCtx.lineWidth = 1.25;
+              targetCtx.beginPath();
+              targetCtx.moveTo(mg.mid.x, mg.mid.y);
+              targetCtx.lineTo(topX, topY);
+              targetCtx.stroke();
+
+              targetCtx.translate(topX, topY - 10);
+              targetCtx.fillStyle = '#ffffff';
+              targetCtx.fillRect(-tw / 2, -9, tw, 18);
+              targetCtx.fillStyle = color;
+              targetCtx.textAlign = 'center';
+              targetCtx.textBaseline = 'middle';
+              targetCtx.fillText(txt, 0, 0.5);
+            }
             targetCtx.restore();
           }
 
@@ -2780,11 +2818,14 @@
           selectionBubble.classList.add('visible');
         } else if (sel.type === 'door') {
           const wVal = Math.round(sel.width || 46);
+          const isLocked = Boolean(sel.locked);
           selectionBubble.innerHTML =
             '<button class="chip-btn" type="button" data-sel-act="rot90">90°</button>' +
             '<button class="chip-btn" type="button" data-sel-act="flip">Lado</button>' +
             '<button class="chip-btn' + (sel.mirrorX ? ' active' : '') + '" type="button" data-sel-act="mirrorX">Espelhar</button>' +
             '<button class="chip-btn' + (state.openingScaleMode ? ' active' : '') + '" type="button" data-sel-act="toggleOpeningScale">' + (state.openingScaleMode ? 'Concluir' : 'Escalonar') + '</button>' +
+            '<button class="chip-btn" type="button" data-sel-act="duplicate">Duplicar</button>' +
+            '<button class="chip-btn' + (isLocked ? ' active' : '') + '" type="button" data-sel-act="toggleLock">' + (isLocked ? 'Destravar' : 'Travar') + '</button>' +
             (state.openingScaleMode
               ? '<button class="chip-btn" type="button" data-sel-act="openingWidthDown">−</button>' +
                 '<input id="openingWidthRange" class="opening-scale-range" type="range" min="24" max="240" value="' + wVal + '" aria-label="Largura da porta" />' +
@@ -2795,10 +2836,13 @@
           selectionBubble.classList.add('visible');
         } else if (sel.type === 'window') {
           const wVal = Math.round(sel.width || 56);
+          const isLocked = Boolean(sel.locked);
           selectionBubble.innerHTML =
             '<button class="chip-btn" type="button" data-sel-act="rot90">90°</button>' +
             '<button class="chip-btn" type="button" data-sel-act="flip">Lado</button>' +
             '<button class="chip-btn' + (state.openingScaleMode ? ' active' : '') + '" type="button" data-sel-act="toggleOpeningScale">' + (state.openingScaleMode ? 'Concluir' : 'Escalonar') + '</button>' +
+            '<button class="chip-btn" type="button" data-sel-act="duplicate">Duplicar</button>' +
+            '<button class="chip-btn' + (isLocked ? ' active' : '') + '" type="button" data-sel-act="toggleLock">' + (isLocked ? 'Destravar' : 'Travar') + '</button>' +
             (state.openingScaleMode
               ? '<button class="chip-btn" type="button" data-sel-act="openingWidthDown">−</button>' +
                 '<input id="openingWidthRange" class="opening-scale-range" type="range" min="24" max="240" value="' + wVal + '" aria-label="Largura da janela" />' +
@@ -2824,6 +2868,7 @@
             buildColorControlsHtml(sel.color || state.defaultShapeColor, true, typeof sel.strokeWidth === 'number' ? sel.strokeWidth : state.defaultShapeWidth) +
             '<button class="chip-btn' + (state.shapeActionMode === 'move' ? ' active' : '') + '" type="button" data-sel-act="shapeMove">Mover</button>' +
             '<button class="chip-btn' + (state.shapeActionMode === 'scale' ? ' active' : '') + '" type="button" data-sel-act="shapeScale">' + (state.shapeActionMode === 'scale' ? 'Concluir' : 'Escalonar') + '</button>' +
+            '<button class="chip-btn" type="button" data-sel-act="duplicate">Duplicar</button>' +
             '<button class="chip-btn danger" type="button" data-sel-act="delete">Excluir</button>';
           selectionBubble.classList.add('visible');
         }
@@ -3154,7 +3199,41 @@
           return;
         }
         const act = btn.dataset.selAct;
-        if (act === 'delete') {
+        if (act === 'duplicate') {
+          pushUndo();
+          const copy = JSON.parse(JSON.stringify(sel));
+          copy.id = nextId(copy.type);
+          if (copy.type === 'door' || copy.type === 'window') {
+            copy.locked = false;
+          }
+          translateItem(copy, 26, 26);
+          currentPage().items.push(copy);
+          state.selectedId = copy.id;
+          state.selectedIds = [];
+          state.areaBox = null;
+          state.openingScaleMode = false;
+          state.scaleLock = false;
+          if (SHAPE_TOOLS.has(copy.type)) {
+            state.shapeActionMode = 'move';
+          }
+          saveDrafts();
+          refreshBottomBubbles();
+          render();
+          showToast('Item duplicado!');
+          return;
+        } else if (act === 'toggleLock') {
+          pushUndo();
+          sel.locked = !sel.locked;
+          if (sel.locked) {
+            state.openingScaleMode = false;
+            state.scaleLock = false;
+          }
+          saveDrafts();
+          refreshBottomBubbles();
+          render();
+          showToast(sel.locked ? 'Esquadria travada.' : 'Esquadria destravada.');
+          return;
+        } else if (act === 'delete') {
           pushUndo();
           currentPage().items = currentPage().items.filter(function (it) {
             return it.id !== sel.id;
@@ -3570,6 +3649,10 @@
             pushUndo();
             interaction = { mode: 'drag-image', item: hit, lastWorld: rawWorld };
           } else if (hit.type === 'door' || hit.type === 'window') {
+            if (hit.locked) {
+              showToast('Esquadria travada. Clique em Destravar para mover.');
+              return;
+            }
             pushUndo();
             interaction = { mode: 'drag-opening', item: hit };
           } else if (hit.type === 'text') {
@@ -4016,7 +4099,33 @@
           const ny = vx / len;
           const midBaseX = (m.x1 + m.x2) / 2;
           const midBaseY = (m.y1 + m.y2) / 2;
-          m.offset = (rawWorld.x - midBaseX) * nx + (rawWorld.y - midBaseY) * ny;
+          let nextOffset = (rawWorld.x - midBaseX) * nx + (rawWorld.y - midBaseY) * ny;
+
+          // Snap (estaca) na aresta/linha de outras cotas paralelas próximas
+          const snapTol = 14 / state.zoom;
+          let bestDiff = snapTol;
+          let snappedPt = null;
+          const items = currentPage().items;
+          for (let i = 0; i < items.length; i += 1) {
+            const other = items[i];
+            if (other.id === m.id || other.type !== 'measure') continue;
+            const omg = getMeasureGeometry(other);
+            const dot = Math.abs(omg.ux * (vx / len) + omg.uy * (vy / len));
+            if (dot > 0.92) {
+              const candPts = [omg.d1, omg.d2];
+              for (let k = 0; k < candPts.length; k += 1) {
+                const projOff = (candPts[k].x - midBaseX) * nx + (candPts[k].y - midBaseY) * ny;
+                const diff = Math.abs(projOff - nextOffset);
+                if (diff <= bestDiff) {
+                  bestDiff = diff;
+                  nextOffset = projOff;
+                  snappedPt = candPts[k];
+                }
+              }
+            }
+          }
+          m.offset = nextOffset;
+          state.snapPoint = snappedPt;
           render();
         }
       });
