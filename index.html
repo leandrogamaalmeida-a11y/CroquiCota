@@ -852,6 +852,19 @@
         </svg>
       </button>
 
+      <!-- 9c. Criar medida sob trena (reta + cota em escala proporcional) -->
+      <button id="btDrawToolBtn" class="tb-btn" type="button" title="Criar medida sob trena (proporcional)" aria-label="Criar medida sob trena">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="12" r="8.2" />
+          <rect x="6.6" y="9.2" width="6.2" height="5.4" rx="1.6" />
+          <circle cx="9.7" cy="11.9" r="0.9" fill="currentColor" stroke="none" />
+          <path d="M12.8 13.4h2.8v1.2" />
+          <circle cx="18.6" cy="5.8" r="3.4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" />
+          <line x1="18.6" y1="4.1" x2="18.6" y2="7.5" stroke="#38bdf8" stroke-width="1.6" />
+          <line x1="16.9" y1="5.8" x2="20.3" y2="5.8" stroke="#38bdf8" stroke-width="1.6" />
+        </svg>
+      </button>
+
       <div class="tb-sep"></div>
 
       <!-- 10. Desfazer (voltar) e Refazer (retroceder) -->
@@ -1077,6 +1090,7 @@
       const openingMenu = document.getElementById('openingMenu');
       const textToolBtn = document.getElementById('textToolBtn');
       const measureToolBtn = document.getElementById('measureToolBtn');
+      const btDrawToolBtn = document.getElementById('btDrawToolBtn');
       const undoBtn = document.getElementById('undoBtn');
       const redoBtn = document.getElementById('redoBtn');
       const trashBtn = document.getElementById('trashBtn');
@@ -1183,7 +1197,10 @@
         transformBadge: null,
         defaultShapeColor: '#0f172a',
         defaultShapeWidth: 2.5,
-        defaultTextColor: '#0f172a'
+        defaultTextColor: '#0f172a',
+        btDrawAnchor: null,
+        btDrawDir: { x: 1, y: 0 },
+        btPxPerMeter: 100
       };
 
       function currentPage() {
@@ -2584,6 +2601,30 @@
           targetCtx.restore();
         }
 
+        if (!isExport && state.tool === 'btDraw' && state.btDrawAnchor) {
+          const ap = state.btDrawAnchor;
+          targetCtx.save();
+          targetCtx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+          targetCtx.strokeStyle = '#0284c7';
+          targetCtx.lineWidth = 2.2 / state.zoom;
+          targetCtx.beginPath();
+          targetCtx.arc(ap.x, ap.y, 9 / state.zoom, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+          // Seta indicando direção da próxima medição
+          const ax2 = ap.x + state.btDrawDir.x * (28 / state.zoom);
+          const ay2 = ap.y + state.btDrawDir.y * (28 / state.zoom);
+          targetCtx.strokeStyle = '#0284c7';
+          targetCtx.lineWidth = 2 / state.zoom;
+          targetCtx.setLineDash([4 / state.zoom, 3 / state.zoom]);
+          targetCtx.beginPath();
+          targetCtx.moveTo(ap.x, ap.y);
+          targetCtx.lineTo(ax2, ay2);
+          targetCtx.stroke();
+          targetCtx.setLineDash([]);
+          targetCtx.restore();
+        }
+
         if (!isExport && state.snapPoint) {
           targetCtx.save();
           targetCtx.strokeStyle = '#16a34a';
@@ -2860,6 +2901,7 @@
         openingMenuBtn.classList.toggle('active', OPENING_TOOLS.has(state.tool));
         textToolBtn.classList.toggle('active', state.tool === 'text');
         measureToolBtn.classList.toggle('active', state.tool === 'measure');
+        if (btDrawToolBtn) btDrawToolBtn.classList.toggle('active', state.tool === 'btDraw');
 
         const shapeItems = rulerMenu.querySelectorAll('[data-shape-tool]');
         for (let i = 0; i < shapeItems.length; i += 1) {
@@ -2908,6 +2950,23 @@
           }
           if (state.tool === 'text') {
             selectionBubble.innerHTML = buildColorControlsHtml(state.defaultTextColor, false, 0);
+            selectionBubble.classList.add('visible');
+            return;
+          }
+          if (state.tool === 'btDraw') {
+            const dx = state.btDrawDir.x;
+            const dy = state.btDrawDir.y;
+            const isR = dx > 0.5;
+            const isL = dx < -0.5;
+            const isD = dy > 0.5;
+            const isU = dy < -0.5;
+            selectionBubble.innerHTML =
+              '<span class="style-meta" style="min-width:auto;padding:0 4px;">Direção:</span>' +
+              '<button class="chip-btn' + (isR ? ' active' : '') + '" type="button" data-bt-dir="right">→</button>' +
+              '<button class="chip-btn' + (isD ? ' active' : '') + '" type="button" data-bt-dir="down">↓</button>' +
+              '<button class="chip-btn' + (isL ? ' active' : '') + '" type="button" data-bt-dir="left">←</button>' +
+              '<button class="chip-btn' + (isU ? ' active' : '') + '" type="button" data-bt-dir="up">↑</button>' +
+              '<button class="chip-btn" type="button" data-bt-act="manual">Digitar m</button>';
             selectionBubble.classList.add('visible');
             return;
           }
@@ -3167,6 +3226,20 @@
         render();
       });
 
+      if (btDrawToolBtn) {
+        btDrawToolBtn.addEventListener('click', function () {
+          closeDropdowns();
+          state.tool = 'btDraw';
+          clearSelection();
+          updateToolbarActiveStates();
+          refreshBottomBubbles();
+          render();
+          showToast(btState && btState.connected
+            ? 'Modo sob trena ativo: dispare a trena ou clique numa ponta.'
+            : 'Modo sob trena ativo: conecte a trena Bluetooth.');
+        });
+      }
+
       undoBtn.addEventListener('click', function () {
         const pg = currentPage();
         if (pg.undoStack.length === 0) {
@@ -3235,6 +3308,35 @@
 
       /* Eventos da barra contextual inferior */
       selectionBubble.addEventListener('click', function (e) {
+        const btDirBtn = e.target.closest('[data-bt-dir]');
+        if (btDirBtn) {
+          const d = btDirBtn.dataset.btDir;
+          if (d === 'right') state.btDrawDir = { x: 1, y: 0 };
+          else if (d === 'left') state.btDrawDir = { x: -1, y: 0 };
+          else if (d === 'down') state.btDrawDir = { x: 0, y: 1 };
+          else if (d === 'up') state.btDrawDir = { x: 0, y: -1 };
+          refreshBottomBubbles();
+          render();
+          return;
+        }
+        const btActBtn = e.target.closest('[data-bt-act]');
+        if (btActBtn && btActBtn.dataset.btAct === 'manual') {
+          openInputModal({
+            title: 'Medida sob trena',
+            subtitle: 'Digite a medida em metros (ex.: 1,50 ou 2,00 m) para criar a reta e a cota proporcional.',
+            initialValue: btState && btState.lastValue ? btState.lastValue : '',
+            placeholder: 'Ex.: 2,00 m',
+            onConfirm: function (val) {
+              const meters = parseMetersFromLabel(val);
+              if (meters && meters > 0) {
+                createProportionalWallFromBt(meters, val);
+              } else {
+                showToast('Informe um valor válido em metros.');
+              }
+            }
+          });
+          return;
+        }
         const swatch = e.target.closest('[data-style-color]');
         if (swatch) {
           const chosen = swatch.dataset.styleColor;
@@ -3875,6 +3977,31 @@
               render();
             }
           });
+          return;
+        }
+
+        if (state.tool === 'btDraw') {
+          const tol = 26 / state.zoom;
+          const items = currentPage().items;
+          let pickedPt = null;
+          for (let i = items.length - 1; i >= 0; i -= 1) {
+            const it = items[i];
+            if (it.type === 'line') {
+              const p1 = { x: it.x1, y: it.y1 };
+              const p2 = { x: it.x2, y: it.y2 };
+              if (dist(rawWorld, p1) <= tol) { pickedPt = p1; break; }
+              if (dist(rawWorld, p2) <= tol) { pickedPt = p2; break; }
+            }
+          }
+          if (pickedPt) {
+            state.btDrawAnchor = { x: pickedPt.x, y: pickedPt.y };
+            showToast('Ponta selecionada! Dispare a trena para continuar.');
+          } else {
+            const sn = computeSnapAndGuides(rawWorld, null, null);
+            state.btDrawAnchor = { x: sn.x, y: sn.y };
+            showToast('Ponto inicial definido! Dispare a trena.');
+          }
+          render();
           return;
         }
 
@@ -4902,6 +5029,56 @@
         }
       }
 
+      function parseMetersFromLabel(str) {
+        if (!str) return null;
+        const clean = String(str).trim().replace(',', '.').replace(/[^0-9.]/g, '');
+        const val = parseFloat(clean);
+        return (isFinite(val) && val > 0) ? val : null;
+      }
+
+      function createProportionalWallFromBt(meters, labelOverride) {
+        const pxLen = Math.max(12, meters * state.btPxPerMeter);
+        let start = state.btDrawAnchor;
+        if (!start) {
+          start = screenToWorld({ x: canvas.clientWidth / 2 - pxLen / 2, y: canvas.clientHeight / 2 });
+        }
+        const end = {
+          x: start.x + state.btDrawDir.x * pxLen,
+          y: start.y + state.btDrawDir.y * pxLen
+        };
+        const formattedLabel = labelOverride && labelOverride.trim()
+          ? labelOverride.trim()
+          : (meters.toFixed(3).replace(/\.?0+$/, '').replace('.', ',') + ' m');
+
+        pushUndo();
+        const lineItem = {
+          id: nextId('line'),
+          type: 'line',
+          x1: start.x,
+          y1: start.y,
+          x2: end.x,
+          y2: end.y,
+          color: state.defaultShapeColor,
+          strokeWidth: state.defaultShapeWidth
+        };
+        const measureItem = {
+          id: nextId('measure'),
+          type: 'measure',
+          x1: start.x,
+          y1: start.y,
+          x2: end.x,
+          y2: end.y,
+          offset: DEFAULT_MEASURE_OFFSET,
+          label: formattedLabel
+        };
+        currentPage().items.push(lineItem);
+        currentPage().items.push(measureItem);
+        state.btDrawAnchor = { x: end.x, y: end.y };
+        saveDrafts();
+        render();
+        showToast('Parede de ' + formattedLabel + ' criada!');
+      }
+
       function handleBtMeasurement(valueStr) {
         btState.lastValue = valueStr;
         btState.lastTime = Date.now();
@@ -4912,6 +5089,13 @@
         if (inputModal.classList.contains('open') && isMeasureOrTextModal) {
           insertBtValueIntoInput(valueStr);
           showToast('Medida recebida: ' + valueStr);
+        } else if (state.tool === 'btDraw') {
+          const meters = parseMetersFromLabel(valueStr);
+          if (meters && meters > 0) {
+            createProportionalWallFromBt(meters, valueStr);
+          } else {
+            showToast('Trena: ' + valueStr);
+          }
         } else {
           showToast('Trena: ' + valueStr);
         }
